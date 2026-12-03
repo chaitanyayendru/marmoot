@@ -37,21 +37,26 @@ export function sheetTotals(d: SheetData): SheetResult {
   return sheetShares(sheetInput(d));
 }
 
-/** Where a person is with the sheet, in words. */
+/** Where a person is with the sheet, in words. Everyone, the owner too, confirms their own items. */
 export function responseStatus(p: SheetPerson, payer?: SheetPerson): { label: string; tone: 'done' | 'out' | 'seen' | 'waiting' | 'owner' } {
   const paid = payer ? p.id === payer.id : p.is_owner;
-  if (p.is_owner) return { label: paid ? 'Paid' : 'Shared it', tone: 'owner' };
-  const base: { label: string; tone: 'done' | 'out' | 'seen' | 'waiting' } = p.out_of_bill
+  const base: { label: string; tone: 'done' | 'out' | 'seen' | 'waiting' | 'owner' } = p.out_of_bill
     ? { label: 'Not part of it', tone: 'out' }
     : p.responded_at
-      ? { label: 'Done', tone: 'done' }
-      : p.viewed_at
-        ? { label: 'Opened', tone: 'seen' }
-        : { label: 'Waiting', tone: 'waiting' };
+      ? { label: 'Confirmed', tone: 'done' }
+      : p.is_owner
+        ? { label: 'Not confirmed', tone: 'owner' }
+        : p.viewed_at
+          ? { label: 'Opened', tone: 'seen' }
+          : { label: 'Not opened', tone: 'waiting' };
   return paid ? { label: `Paid, ${base.label.toLowerCase()}`, tone: base.tone } : base;
 }
 
-/** What happened to the WhatsApp message, for the owner. */
+/** People who have confirmed their items, or said they weren't part of the bill. */
+export function confirmedCount(d: SheetData): number {
+  return d.people.filter((p) => p.responded_at || p.out_of_bill).length;
+}
+
 export function messageStatus(p: SheetPerson): string | null {
   if (p.is_owner) return null;
   switch (p.alert_status) {

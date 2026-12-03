@@ -523,3 +523,11 @@ code.copy-block { display: block; word-break: break-all; font-family: ui-monospa
 .confirm-bar .confirmed { display: flex; align-items: center; gap: 0.6rem; margin: 0; color: var(--green-ink); font-weight: 600; }
 .confirm-bar .confirmed span { color: var(--ink); font-weight: 500; }
 .confirm-bar .confirmed svg { flex: none; }
+
+/* Owner's bill page: who has confirmed, at the top */
+.confirmations { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 16px; }
+.confirmations h2 { margin: 0; font-size: 1.05rem; }
+.confirmations .list { margin: 0; }
+.confirmations .row-actions { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
+.confirmed-line { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--green-ink); font-weight: 600; }
+.status.waiting { color: var(--muted); }

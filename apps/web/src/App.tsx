@@ -62,7 +62,7 @@ export function App() {
   const params = new URL(href || window.location.href).searchParams;
   const guestToken = params.get('s');
   if (guestToken) {
-    return api ? <GuestSheet api={api} token={guestToken} /> : <main className="page"><p className="muted">This copy of Marmoot isn't connected to its server, so it can't open shared bills.</p></main>;
+    return api ? <GuestSheet api={api} token={guestToken} preview={params.get('preview') === '1'} /> : <main className="page"><p className="muted">This copy of Marmoot isn't connected to its server, so it can't open shared bills.</p></main>;
   }
 
   return (

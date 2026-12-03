@@ -13,17 +13,18 @@ const first = (name: string) => name.split(/\s+/)[0] ?? name;
  * their running total. No account, no install. Their changes show on the owner's
  * sheet within a few seconds.
  */
-export function GuestSheet({ api, token }: { api: Api; token: string }) {
+export function GuestSheet({ api, token, preview = false }: { api: Api; token: string; preview?: boolean }) {
   const { data, error, busy, change } = useSheet(api, token, 5000);
   const [viewed, setViewed] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
-    if (!viewed) {
+    // The owner looking at someone's page doesn't count as that person opening it.
+    if (!viewed && !preview) {
       setViewed(true);
       void api.markViewed(token).catch(() => {});
     }
-  }, [api, token, viewed]);
+  }, [api, token, viewed, preview]);
 
   const totals = useMemo(() => (data ? sheetTotals(data) : null), [data]);
   if (!data || !totals) {
@@ -47,9 +48,10 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
   const isOwner = data.me.is_owner;
   const confirmed = !!me.responded_at && !me.out_of_bill;
   const asking = open && !isOwner && !me.out_of_bill;
+  const frozen = !open || preview;
 
   async function confirm() {
-    if (confirming) return;
+    if (confirming || preview) return;
     setConfirming(true);
     const now = new Date().toISOString();
     await change((d) => ({ ...d, people: d.people.map((p) => (p.id === me.id ? { ...p, responded_at: p.responded_at ?? now } : p)) }), () => api.markDone(token));
@@ -59,6 +61,7 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
   return (
     <main className={`page${asking ? ' with-bar' : ''}`}>
       <header className="topbar"><span className="brand">Marmoot</span></header>
+      {preview && <Notice>Preview of {first(me.name)}’s page, as they see it. Nothing you tap here is saved.</Notice>}
 
       {!isOwner && <p className="hello">Hi {first(me.name)}</p>}
       <section className="hero">
@@ -105,7 +108,7 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
                   type="checkbox"
                   className="switch"
                   checked={on}
-                  disabled={!open}
+                  disabled={frozen}
                   onChange={() => void change((d) => withChoice(d, it.id, me.id, !on), () => api.setChoice(token, it.id, !on))}
                 />
                 <span className="row-main">
@@ -128,7 +131,7 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
         <div className="total"><dt>{iPaid ? 'Your part (you paid the bill)' : `You pay ${first(payer.name)}`}</dt><dd className="num">{usd(mine.total)}</dd></div>
       </dl>
 
-      {open && !isOwner && (
+      {open && !isOwner && !preview && (
         <button className="link" onClick={() => void change(null, () => api.setOutOfBill(token, !me.out_of_bill))}>
           {me.out_of_bill ? 'Actually, I was part of this bill' : 'I wasn’t part of this bill'}
         </button>
@@ -164,7 +167,7 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
               <Check size={18} /> <span>Confirmed, {usd(mine.total)}. {busy ? 'Saving…' : `Changes still save until ${first(owner.name)} closes the bill.`}</span>
             </p>
           ) : (
-            <button className="pill primary wide" disabled={confirming} onClick={() => void confirm()}>
+            <button className="pill primary wide" disabled={confirming || preview} onClick={() => void confirm()}>
               {confirming ? 'Confirming…' : `Confirm my items, ${usd(mine.total)}`}
             </button>
           )}

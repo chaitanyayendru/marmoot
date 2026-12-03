@@ -1,11 +1,11 @@
 import { useMemo, useState, type Dispatch } from 'react';
-import { Check, ChevronLeft, ClipboardCopy, Copy, Download, MessageCircle, Minus, Send, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ClipboardCopy, Copy, Download, Eye, MessageCircle, Minus, Send, Trash2 } from 'lucide-react';
 import { go } from '../App.tsx';
 import { ApiError, type Api, type SheetData, type SheetPerson } from '../api.ts';
 import { sheetLink } from '../apiClient.ts';
 import { parseDollars, usd } from '../money.ts';
 import { newId, type Action, type Group, type SheetRef } from '../model.ts';
-import { eventText, groupShareText, messageStatus, payerOf, responseStatus, sheetExpense, sheetTotals, splitwiseText } from '../sheet.ts';
+import { confirmedCount, eventText, groupShareText, messageStatus, payerOf, responseStatus, sheetExpense, sheetTotals, splitwiseText } from '../sheet.ts';
 import { waLink } from '../whatsapp.ts';
 import { Notice, Sheet } from './bits.tsx';
 import { useSheet, withChoice } from './useSheet.ts';
@@ -50,7 +50,10 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
   const open = data.sheet.status === 'open';
   const payer = payerOf(data);
   const others = data.people.filter((p) => !p.is_owner);
-  const answered = others.filter((p) => p.responded_at || p.out_of_bill).length;
+  const confirmed = confirmedCount(data);
+  const notYet = data.people.length - confirmed;
+  const ownerPerson = data.people.find((p) => p.is_owner)!;
+  const mineTotal = totals.totals.get(ownerPerson.id)?.total ?? 0;
   const unsent = others.filter((p) => p.has_phone && (!p.alert_status || p.alert_status === 'not_sent' || p.alert_status === 'failed'));
   const cellIn = (item: string, p: SheetPerson) => totals.cells.get(item)?.has(p.id) && !totals.unclaimed.includes(item);
 
@@ -144,9 +147,75 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
         <h1 className="hero-title">{data.sheet.title}</h1>
         <p className="hero-amount num">{usd(totals.total)}</p>
         <p className="hero-sub muted">
-          {open ? `${answered} of ${others.length} answered` : sheetRef.expenseId ? `Closed and added to ${group.name}` : 'Closed'}
+          {open ? `${confirmed} of ${data.people.length} confirmed` : sheetRef.expenseId ? `Closed and added to ${group.name}` : 'Closed'}
           {`. ${payer.id === myPerson ? 'You' : first(payer.name)} paid.`}
         </p>
+      </section>
+
+      <section className="confirmations" aria-label="Confirmations">
+        <h2>{open ? `Confirmed: ${confirmed} of ${data.people.length}` : 'Final'}</h2>
+        {open && <p className="fine">Everyone confirms their own items. Roommates do it on their own link; you confirm yours here.</p>}
+        <ul className="list">
+          {data.people.map((p) => {
+            const st = responseStatus(p, payer);
+            const isMe = p.is_owner;
+            return (
+              <li key={p.id} className="list-row person-row-status">
+                <span className="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+                <span className="row-main">
+                  <span className="row-title">{isMe ? 'You' : p.name} <span className={`status ${st.tone}`}>{st.label}</span></span>
+                  <span className="row-sub">
+                    {p.out_of_bill
+                      ? 'Not part of this bill'
+                      : p.responded_at
+                        ? `Confirmed ${time(p.responded_at)}`
+                        : isMe
+                          ? 'Check your column, then confirm'
+                          : p.viewed_at
+                            ? `Opened ${time(p.viewed_at)}, not confirmed yet`
+                            : "Hasn't opened their link yet"}
+                    {` · ${p.id === payer.id ? (isMe ? 'your share' : 'their share') : isMe ? 'you owe' : 'owes'} ${usd(totals.totals.get(p.id)?.total ?? 0)}`}
+                  </span>
+                  {metaSend && !isMe && (
+                    <span className="row-sub">
+                      {messageStatus(p)}
+                      {p.alert_updated_at && p.alert_status !== 'no_phone' ? `, ${time(p.alert_updated_at)}` : ''}
+                    </span>
+                  )}
+                  {metaSend && p.alert_status === 'failed' && p.alert_error && <span className="warn-text">{p.alert_error}</span>}
+                </span>
+                {!isMe && p.token && (
+                  <span className="row-actions">
+                    {metaSend && open && p.has_phone && !notConfigured && p.alert_status === 'failed' && (
+                      <button className="pill small" disabled={sending} onClick={() => void send([p.id], true)}>Resend</button>
+                    )}
+                    <button className="pill small" onClick={() => void copy(p)}>
+                      <Copy size={14} /> {copied === p.id ? 'Copied' : 'Link'}
+                    </button>
+                    <a className="pill small" href={`${sheetLink(p.token)}&preview=1`} target="_blank" rel="noreferrer" aria-label={`See ${first(p.name)}'s page`}>
+                      <Eye size={14} /> View
+                    </a>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {open && !ownerPerson.out_of_bill && (
+          ownerPerson.responded_at ? (
+            <p className="confirmed-line"><Check size={16} /> You confirmed your items. You can still change them until you close the bill.</p>
+          ) : (
+            <button
+              className="pill primary wide"
+              onClick={() => {
+                const now = new Date().toISOString();
+                void change((d) => ({ ...d, people: d.people.map((p) => (p.is_owner ? { ...p, responded_at: p.responded_at ?? now } : p)) }), () => api.markDone(token));
+              }}
+            >
+              <Check size={16} /> Confirm my items, {usd(mineTotal)}
+            </button>
+          )
+        )}
       </section>
 
       {open && (
@@ -177,7 +246,7 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
           <button className="pill wide" onClick={() => void copyText('group', groupShareText(data, totals, sheetLink))}>
             <ClipboardCopy size={16} /> {copiedText === 'group' ? 'Copied' : 'Copy the message'}
           </button>
-          <p className="fine">One message with everyone's own link. Each link only changes that person's column, and you'll see here who has opened it and what they picked.</p>
+          <p className="fine">One message with everyone's own link. On it they untick what they weren't part of and tap Confirm; you'll see above who has confirmed.</p>
           {metaSend && (notConfigured ? (
             <Notice tone="warn">
               Marmoot's WhatsApp number isn't set up on the server yet (docs/SHARING-SETUP.md, step 3). Share in the group instead.
@@ -268,44 +337,6 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
         {data.people.length > 4 ? 'Swipe sideways to see everyone. ' : ''}Tap any cell to change it. Everyone else can change only their own column, from their link.
       </p>
 
-      <section aria-label="People">
-        <h2 className="month">People</h2>
-        <ul className="list">
-          {others.map((p) => {
-            const st = responseStatus(p, payerOf(data));
-            return (
-              <li key={p.id} className="list-row person-row-status">
-                <span className="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
-                <span className="row-main">
-                  <span className="row-title">{p.name} <span className={`status ${st.tone}`}>{st.label}</span></span>
-                  {metaSend ? (
-                    <span className="row-sub">
-                      {messageStatus(p)}
-                      {p.alert_updated_at && p.alert_status !== 'no_phone' ? `, ${time(p.alert_updated_at)}` : ''}
-                      {p.phone ? ` · ${p.phone}` : ''}
-                    </span>
-                  ) : (
-                    <span className="row-sub">
-                      {p.out_of_bill ? 'Not part of this bill' : p.responded_at ? `Finished, ${time(p.responded_at)}` : p.viewed_at ? `Opened, ${time(p.viewed_at)}` : "Hasn't opened their link yet"}
-                      {` · ${p.id === payer.id ? 'their share' : 'owes'} ${usd(totals.totals.get(p.id)?.total ?? 0)}`}
-                    </span>
-                  )}
-                  {metaSend && p.alert_status === 'failed' && p.alert_error && <span className="warn-text">{p.alert_error}</span>}
-                </span>
-                <span className="row-actions">
-                  {metaSend && open && p.has_phone && !notConfigured && p.alert_status === 'failed' && (
-                    <button className="pill small" disabled={sending} onClick={() => void send([p.id], true)}>Resend</button>
-                  )}
-                  <button className="pill small" onClick={() => void copy(p)}>
-                    <Copy size={14} /> {copied === p.id ? 'Copied' : 'Link'}
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
       {data.events.length > 0 && (
         <section aria-label="Activity">
           <h2 className="month">Activity</h2>
@@ -329,7 +360,7 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
         <button className="pill wide" disabled={totals.total <= 0} onClick={() => void copyText('splitwise', splitwiseText(data, totals))}>
           <ClipboardCopy size={16} /> {copiedText === 'splitwise' ? 'Copied' : 'Copy for Splitwise'}
         </button>
-        <p className="fine">In Splitwise: Add an expense in your group, enter {usd(totals.total)}, choose "split by exact amounts" and type these in. Wait until everyone has answered{answered < others.length ? ` (${others.length - answered} still to go)` : ''}.</p>
+        <p className="fine">In Splitwise: Add an expense in your group, enter {usd(totals.total)}, choose "split by exact amounts" and type these in. Wait until everyone has confirmed{notYet ? ` (${notYet} still to go)` : ''}.</p>
       </section>
 
       {open && (
@@ -340,7 +371,7 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
             <div className="confirm">
               <p>
                 This locks the sheet and adds {usd(totals.total)} to {group.name}, with each person owing their total above.
-                {answered < others.length ? ` ${others.length - answered} ${others.length - answered === 1 ? 'person hasn\'t' : 'people haven\'t'} answered yet.` : ''}
+                {notYet ? ` ${notYet} ${notYet === 1 ? 'person hasn\'t' : 'people haven\'t'} confirmed yet.` : ''}
               </p>
               <div className="two">
                 <button className="pill" onClick={() => setClosing(false)}>Not yet</button>

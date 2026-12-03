@@ -20,7 +20,7 @@ import {
 import { payAction } from './payments.ts';
 import { bestPhone, fromContacts, newPeople } from './contacts.ts';
 import { parseReceipt, readReceipt, receiptFile, receiptRequest, suggestedModels } from './receipt.ts';
-import { groupShareText, payerOf, responseStatus, sheetExpense, sheetTotals, splitwiseText } from './sheet.ts';
+import { confirmedCount, groupShareText, payerOf, responseStatus, sheetExpense, sheetTotals, splitwiseText } from './sheet.ts';
 import type { SheetData } from './api.ts';
 import { sampleGroup } from './sample.ts';
 import { expenseText, planText, reminderText, waLink, waNumber } from './whatsapp.ts';
@@ -348,8 +348,11 @@ describe('sharing a bill without subscriptions', () => {
     expect(sheetExpense(ref, paidByBen, totals, 'x', 1)!.paidBy).toBe('m-b');
     expect(splitwiseText(paidByBen, totals)).toContain('paid by Ben');
     expect(groupShareText(paidByBen, totals, (t) => t)).toContain("Ben paid, so you'll pay Ben.");
-    expect(responseStatus(paidByBen.people[0]!, payerOf(paidByBen)).label).toBe('Shared it');
-    expect(responseStatus(paidByBen.people[2]!, payerOf(paidByBen)).label).toBe('Paid, waiting');
+    expect(responseStatus(paidByBen.people[0]!, payerOf(paidByBen)).label).toBe('Not confirmed');
+    expect(responseStatus(paidByBen.people[2]!, payerOf(paidByBen)).label).toBe('Paid, not opened');
+    const confirmed = { ...paidByBen.people[1]!, responded_at: '2026-12-03T10:00:00Z' };
+    expect(responseStatus(confirmed, payerOf(paidByBen)).label).toBe('Confirmed');
+    expect(confirmedCount({ ...paidByBen, people: [paidByBen.people[0]!, confirmed, paidByBen.people[2]!, paidByBen.people[3]!] })).toBe(2);
   });
 
   it('lists exact amounts for Splitwise that add up to the bill', () => {
