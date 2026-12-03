@@ -14,8 +14,9 @@ const first = (name: string) => name.split(/\s+/)[0] ?? name;
  * sheet within a few seconds.
  */
 export function GuestSheet({ api, token }: { api: Api; token: string }) {
-  const { data, error, change } = useSheet(api, token, 5000);
+  const { data, error, busy, change } = useSheet(api, token, 5000);
   const [viewed, setViewed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (!viewed) {
@@ -44,11 +45,22 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
   const whoIn = (item: string) =>
     data.people.filter((p) => totals.cells.get(item)?.has(p.id) && !totals.unclaimed.includes(item)).map((p) => (p.id === me.id ? 'you' : first(p.name)));
   const isOwner = data.me.is_owner;
+  const confirmed = !!me.responded_at && !me.out_of_bill;
+  const asking = open && !isOwner && !me.out_of_bill;
+
+  async function confirm() {
+    if (confirming) return;
+    setConfirming(true);
+    const now = new Date().toISOString();
+    await change((d) => ({ ...d, people: d.people.map((p) => (p.id === me.id ? { ...p, responded_at: p.responded_at ?? now } : p)) }), () => api.markDone(token));
+    setConfirming(false);
+  }
 
   return (
-    <main className="page">
+    <main className={`page${asking ? ' with-bar' : ''}`}>
       <header className="topbar"><span className="brand">Marmoot</span></header>
 
+      {!isOwner && <p className="hello">Hi {first(me.name)}</p>}
       <section className="hero">
         <h1 className="hero-title">{isOwner ? 'Your bill' : `${first(owner.name)}'s bill`}: {data.sheet.title}</h1>
         <p className="hero-amount num">{usd(mine.total)}</p>
@@ -69,11 +81,14 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
       {error && <Notice tone="warn">{error}</Notice>}
 
       {open ? (
-        <p className="muted">
-          {data.sheet.default_in
-            ? 'Untick anything you weren’t part of. Tax and tip follow what you keep.'
-            : 'Tick what you were part of. Tax and tip follow what you keep.'}
-        </p>
+        asking && !confirmed ? (
+          <ol className="steps">
+            <li>{data.sheet.default_in ? 'Everything starts ticked. Untick anything you weren’t part of.' : 'Tick everything you were part of.'}</li>
+            <li>Tap <b>Confirm</b> at the bottom.</li>
+          </ol>
+        ) : (
+          <p className="muted">Tax and tip follow what you keep.</p>
+        )
       ) : (
         <Notice>{first(owner.name)} closed this bill. These amounts are final and are in your group’s balances.</Notice>
       )}
@@ -114,23 +129,12 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
       </dl>
 
       {open && !isOwner && (
-        <div className="stack tight">
-          {me.responded_at && !me.out_of_bill ? (
-            <Notice>
-              <Check size={16} /> Thanks. {first(owner.name)} can see your choices. You can still change them until the bill closes.
-            </Notice>
-          ) : (
-            !me.out_of_bill && (
-              <button className="pill primary wide" onClick={() => void change(null, () => api.markDone(token))}>
-                Done, that’s my part
-              </button>
-            )
-          )}
-          <button className="link" onClick={() => void change(null, () => api.setOutOfBill(token, !me.out_of_bill))}>
-            {me.out_of_bill ? 'Actually, I was part of this bill' : 'I wasn’t part of this bill'}
-          </button>
-        </div>
+        <button className="link" onClick={() => void change(null, () => api.setOutOfBill(token, !me.out_of_bill))}>
+          {me.out_of_bill ? 'Actually, I was part of this bill' : 'I wasn’t part of this bill'}
+        </button>
       )}
+
+      {!isOwner && <p className="fine">This link is just for {first(me.name)}. Not you? Open your own link from the message.</p>}
 
       <section aria-label="Everyone">
         <h2 className="month">Everyone</h2>
@@ -152,6 +156,20 @@ export function GuestSheet({ api, token }: { api: Api; token: string }) {
       </section>
 
       <p className="fine">Shared with Marmoot. Only people with a link to this bill can see it.</p>
+
+      {asking && (
+        <div className="confirm-bar" role="region" aria-label="Confirm">
+          {confirmed ? (
+            <p className="confirmed">
+              <Check size={18} /> <span>Confirmed, {usd(mine.total)}. {busy ? 'Saving…' : `Changes still save until ${first(owner.name)} closes the bill.`}</span>
+            </p>
+          ) : (
+            <button className="pill primary wide" disabled={confirming} onClick={() => void confirm()}>
+              {confirming ? 'Confirming…' : `Confirm my items, ${usd(mine.total)}`}
+            </button>
+          )}
+        </div>
+      )}
     </main>
   );
 }

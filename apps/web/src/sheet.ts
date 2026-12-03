@@ -134,8 +134,8 @@ export function groupShareText(d: SheetData, totals: SheetResult, link: (token: 
   const lines = [
     `${owner ? first(owner.name) : 'I'} shared a bill: ${d.sheet.title}, ${usd(totals.total)} (${d.items.length} item${d.items.length === 1 ? '' : 's'}).`,
     d.sheet.default_in
-      ? "Open your link and untick anything you weren't part of. If you don't, you're in for everything."
-      : 'Open your link and tick what you had.',
+      ? "Open your link, untick anything you weren't part of, and tap Confirm. If you don't, you're in for everything."
+      : 'Open your link, tick what you had, and tap Confirm.',
   ];
   const payer = payerOf(d);
   if (owner && payer && payer.id !== owner.id) lines.push(`${first(payer.name)} paid, so you'll pay ${first(payer.name)}.`);
