@@ -25,6 +25,7 @@ import { CategoryIcon, NotSaving, Sheet, Signed } from './bits.tsx';
 import { ExpenseSheet } from './ExpenseSheet.tsx';
 import { prefillSheet } from './NewSheet.tsx';
 import { InviteButton, JoinRequests } from './Sharing.tsx';
+import { BillsList, billCount, useBills, type Tab } from './BillsView.tsx';
 
 const monthOf = (date: string) => {
   const [y, m] = date.split('-').map(Number) as [number, number];
@@ -44,6 +45,8 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
   // Who you'd pay, or who'd pay you, to settle: the same plan as Settle up.
   const myTransfers = useMemo(() => settlePlan(group).transfers.filter((t) => t.from === group.me || t.to === group.me), [group]);
   const openSheets = (group.sheets ?? []).filter((sh) => !sh.expenseId);
+  const bills = useBills((group.sheets ?? []).length ? api : null, group);
+  const [view, setView] = useState<'activity' | Tab>('activity');
   const name = (id: string) => (id === group.me ? 'You' : group.members.find((m) => m.id === id)?.name ?? 'Someone');
 
   const months = useMemo(() => {
@@ -149,17 +152,24 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
         <button className="pill" onClick={() => setStartingGame(true)}>
           <Spade size={16} /> Game night
         </button>
-        {(group.sheets ?? []).length > 0 && (
-          <a className="pill" href={`#/g/${group.id}/bills`}>
-            <ListChecks size={16} /> Bills
-          </a>
-        )}
         <a className="pill" href={`#/g/${group.id}/people`}>
           <Users size={16} /> People & settings
         </a>
       </div>
 
-      {months.length === 0 ? (
+      {(group.sheets ?? []).length > 0 && (
+        <div className="tabs" role="tablist" aria-label="Show">
+          {([['activity', 'Activity'], ['todo', 'To confirm'], ['confirmed', 'Confirmed'], ['closed', 'Closed bills']] as const).map(([t, label]) => (
+            <button key={t} role="tab" aria-selected={view === t} className={`pill small${view === t ? ' primary' : ''}`} onClick={() => setView(t)}>
+              {label}{t !== 'activity' && bills ? ` ${billCount(bills, t)}` : ''}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view !== 'activity' ? (
+        <BillsList group={group} rows={bills} tab={view} />
+      ) : months.length === 0 ? (
         <p className="muted">Add the first expense: a grocery run, the electricity bill, this month's rent.</p>
       ) : (
         months.map(({ month, items }) => (
