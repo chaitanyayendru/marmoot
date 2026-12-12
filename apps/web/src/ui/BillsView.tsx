@@ -13,6 +13,7 @@ export type Tab = 'todo' | 'confirmed' | 'closed' | 'all';
 type Mine = 'todo' | 'confirmed' | 'out' | 'closed' | 'not-on' | 'gone';
 
 export interface Row {
+  group: Group;
   ref: SheetRef;
   data: SheetData | null;
   mine: Mine;
@@ -41,37 +42,39 @@ const LABEL: Record<Mine, string> = {
   gone: 'Couldn’t load (deleted?)',
 };
 
-/** Every bill in the group with where you stand on it; reloads when the group's bills change. */
-export function useBills(api: Api | null, group: Group): Row[] | null {
-  const sheets = useMemo(() => [...(group.sheets ?? [])].sort((a, b) => b.createdAt - a.createdAt), [group.sheets]);
+/** Every bill in these groups with where you stand on it, newest first. */
+export function useBills(api: Api | null, groups: Group[]): Row[] | null {
+  const key = groups.map((g) => `${g.id}:${g.me}:${(g.sheets ?? []).map((sh) => `${sh.id}${sh.expenseId ? '+' : ''}`).join(',')}`).join('|');
   const [rows, setRows] = useState<Row[] | null>(null);
   useEffect(() => {
     if (!api) return;
     let live = true;
+    const all = groups.flatMap((group) => (group.sheets ?? []).map((ref) => ({ group, ref })));
     void Promise.all(
-      sheets.map(async (ref) => {
+      all.map(async ({ group, ref }) => {
         const data = await api.sheet(ref.ownerToken).catch(() => null);
-        return { ref, data, mine: myState(ref, data, group.me) };
+        return { group, ref, data, mine: myState(ref, data, group.me) };
       }),
-    ).then((r) => live && setRows(r));
+    ).then((r) => live && setRows(r.sort((a, b) => b.ref.createdAt - a.ref.createdAt)));
     return () => {
       live = false;
     };
-  }, [api, sheets, group.me]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, key]);
   return rows;
 }
 
 export const billCount = (rows: Row[] | null, t: Tab) => (rows ?? []).filter((r) => inTab(t, r.mine)).length;
 
 /** The bills in one tab. */
-export function BillsList({ group, rows, tab }: { group: Group; rows: Row[] | null; tab: Tab }) {
+export function BillsList({ rows, tab, showGroup = false }: { rows: Row[] | null; tab: Tab; showGroup?: boolean }) {
   const shown = (rows ?? []).filter((r) => inTab(tab, r.mine));
   if (!rows) return <p className="muted">Loading bills…</p>;
-  if (!rows.length) return <p className="muted">No split-by-item bills in {group.name} yet.</p>;
+  if (!rows.length) return <p className="muted">No split-by-item bills yet.</p>;
   if (!shown.length) return <p className="muted">{tab === 'todo' ? 'Nothing waiting for you. 🎉' : 'Nothing here.'}</p>;
   return (
     <ul className="list">
-      {shown.map(({ ref, data, mine }) => {
+      {shown.map(({ group, ref, data, mine }) => {
         const totals = data ? sheetTotals(data) : null;
         const personId = ref.people.find((p) => p.memberId === group.me)?.personId;
         const myTotal = personId && totals ? totals.totals.get(personId)?.total ?? 0 : null;
@@ -82,6 +85,7 @@ export function BillsList({ group, rows, tab }: { group: Group; rows: Row[] | nu
               <span className="row-main">
                 <span className="row-title">{ref.title}</span>
                 <span className="row-sub">
+                  {showGroup ? `${group.name} · ` : ''}
                   {LABEL[mine]}
                   {data && mine !== 'closed' ? ` · ${confirmedCount(data)} of ${data.people.length} confirmed` : ''}
                   {` · ${ref.date}`}
@@ -100,10 +104,10 @@ export function BillsList({ group, rows, tab }: { group: Group; rows: Row[] | nu
 }
 
 export function BillsView({ api, group }: { api: Api; group: Group }) {
-  const rows = useBills(api, group);
+  const rows = useBills(api, [group]);
   const [picked, setPicked] = useState<Tab | null>(null);
   const tab: Tab = picked ?? (rows?.some((r) => r.mine === 'todo') ? 'todo' : 'all');
-  const tabs: [Tab, string][] = [['todo', 'To confirm'], ['confirmed', 'Confirmed'], ['closed', 'Closed'], ['all', 'All']];
+  const tabs: [Tab, string][] = [['todo', 'To confirm'], ['confirmed', 'Waiting on others'], ['closed', 'Closed'], ['all', 'All']];
   return (
     <main className="page">
       <header className="topbar">
@@ -117,7 +121,7 @@ export function BillsView({ api, group }: { api: Api; group: Group }) {
           </button>
         ))}
       </div>
-      <BillsList group={group} rows={rows} tab={tab} />
+      <BillsList rows={rows} tab={tab} />
     </main>
   );
 }

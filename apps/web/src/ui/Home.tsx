@@ -8,10 +8,16 @@ import { BalanceChart } from './Chart.tsx';
 import { useAccount } from '../account.tsx';
 import { Notice, NotSaving, Sheet, Signed } from './bits.tsx';
 import { AccountSection, SignInButton } from './Sharing.tsx';
+import { BillsList, billCount, useBills, type Tab } from './BillsView.tsx';
+import { api } from '../apiClient.ts';
 
 export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispatch<Action>; saved: boolean }) {
   const [settings, setSettings] = useState(false);
   const account = useAccount();
+  const withBills = state.groups.filter((g) => (g.sheets ?? []).length);
+  const bills = useBills(withBills.length ? api : null, withBills);
+  const [billTab, setBillTab] = useState<Tab | null>(null);
+  const tab: Tab = billTab ?? (bills?.some((r) => r.mine === 'todo') ? 'todo' : 'all');
   const rows = useMemo(
     () => state.groups.map((g) => ({ g, mine: groupNets(g).get(g.me) ?? 0, people: g.members.length })),
     [state.groups],
@@ -98,6 +104,22 @@ export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispa
           </ul>
         )}
       </section>
+
+      {withBills.length > 0 && (
+        <section aria-label="Bills">
+          <div className="section-head">
+            <h2>Bills</h2>
+          </div>
+          <div className="tabs" role="tablist" aria-label="Bills">
+            {([['todo', 'To confirm'], ['confirmed', 'Waiting on others'], ['closed', 'Closed'], ['all', 'All']] as const).map(([t, label]) => (
+              <button key={t} role="tab" aria-selected={tab === t} className={`pill small${tab === t ? ' primary' : ''}`} onClick={() => setBillTab(t)}>
+                {label}{bills ? ` ${billCount(bills, t)}` : ''}
+              </button>
+            ))}
+          </div>
+          <BillsList rows={bills} tab={tab} showGroup />
+        </section>
+      )}
 
       {account.available && account.ready && !account.session && rows.some(({ g }) => !g.sample) && (
         <section className="stack tight nudge" aria-label="Share with roommates">
