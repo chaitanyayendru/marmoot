@@ -1,4 +1,4 @@
-import { useMemo, useState, type Dispatch } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { Check, ChevronLeft, ClipboardCopy, Copy, Download, Eye, MessageCircle, Minus, Send, Trash2 } from 'lucide-react';
 import { go } from '../App.tsx';
 import { ApiError, type Api, type SheetData, type SheetPerson } from '../api.ts';
@@ -33,6 +33,15 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
   const totals = useMemo(() => (data ? sheetTotals(data) : null), [data]);
   // In a shared group anyone in it can open the bill; "You" is whoever is looking.
   const myPerson = sheetRef.people.find((p) => p.memberId === group.me)?.personId ?? null;
+  // Someone in the group opening the bill here counts as opening their link.
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    const v = data?.people.find((p) => p.id === myPerson);
+    if (!v || v.is_owner || v.viewed_at || !v.token || viewedRef.current) return;
+    viewedRef.current = true;
+    void api.markViewed(v.token).catch(() => {});
+  }, [data, myPerson, api]);
+
   if (!data || !totals) {
     return (
       <main className="page">
@@ -52,8 +61,11 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
   const others = data.people.filter((p) => !p.is_owner);
   const confirmed = confirmedCount(data);
   const notYet = data.people.length - confirmed;
-  const ownerPerson = data.people.find((p) => p.is_owner)!;
-  const mineTotal = totals.totals.get(ownerPerson.id)?.total ?? 0;
+  // Who's looking: anyone in a shared group can open the bill, so "You" is the viewer, not the owner.
+  const viewer = data.people.find((p) => p.id === myPerson) ?? null;
+  const viewerToken = viewer ? (viewer.is_owner ? token : viewer.token) : null;
+  const mineTotal = viewer ? totals.totals.get(viewer.id)?.total ?? 0 : 0;
+  const ownerName = first(data.people.find((p) => p.is_owner)?.name ?? '');
   const unsent = others.filter((p) => p.has_phone && (!p.alert_status || p.alert_status === 'not_sent' || p.alert_status === 'failed'));
   const cellIn = (item: string, p: SheetPerson) => totals.cells.get(item)?.has(p.id) && !totals.unclaimed.includes(item);
 
@@ -154,11 +166,11 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
 
       <section className="confirmations" aria-label="Confirmations">
         <h2>{open ? `Confirmed: ${confirmed} of ${data.people.length}` : 'Final'}</h2>
-        {open && <p className="fine">Everyone confirms their own items. Roommates do it on their own link; you confirm yours here.</p>}
+        {open && <p className="fine">Everyone confirms their own items, on their own link or here.{viewer && !viewer.is_owner ? ` ${ownerName} shared this bill.` : ''}</p>}
         <ul className="list">
           {data.people.map((p) => {
             const st = responseStatus(p, payer);
-            const isMe = p.is_owner;
+            const isMe = p.id === myPerson;
             return (
               <li key={p.id} className="list-row person-row-status">
                 <span className="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
@@ -171,7 +183,9 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
                         ? `Confirmed ${time(p.responded_at)}`
                         : isMe
                           ? 'Check your column, then confirm'
-                          : p.viewed_at
+                          : p.is_owner
+                            ? 'Shared the bill, not confirmed yet'
+                            : p.viewed_at
                             ? `Opened ${time(p.viewed_at)}, not confirmed yet`
                             : "Hasn't opened their link yet"}
                     {` · ${p.id === payer.id ? (isMe ? 'your share' : 'their share') : isMe ? 'you owe' : 'owes'} ${usd(totals.totals.get(p.id)?.total ?? 0)}`}
@@ -184,7 +198,7 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
                   )}
                   {metaSend && p.alert_status === 'failed' && p.alert_error && <span className="warn-text">{p.alert_error}</span>}
                 </span>
-                {!isMe && p.token && (
+                {!isMe && !p.is_owner && p.token && (
                   <span className="row-actions">
                     {metaSend && open && p.has_phone && !notConfigured && p.alert_status === 'failed' && (
                       <button className="pill small" disabled={sending} onClick={() => void send([p.id], true)}>Resend</button>
@@ -201,15 +215,15 @@ export function SheetView({ api, group, sheetRef, dispatch }: { api: Api; group:
             );
           })}
         </ul>
-        {open && !ownerPerson.out_of_bill && (
-          ownerPerson.responded_at ? (
-            <p className="confirmed-line"><Check size={16} /> You confirmed your items. You can still change them until you close the bill.</p>
+        {open && viewer && viewerToken && !viewer.out_of_bill && (
+          viewer.responded_at ? (
+            <p className="confirmed-line"><Check size={16} /> You confirmed your items. You can still change them until the bill is closed.</p>
           ) : (
             <button
               className="pill primary wide"
               onClick={() => {
                 const now = new Date().toISOString();
-                void change((d) => ({ ...d, people: d.people.map((p) => (p.is_owner ? { ...p, responded_at: p.responded_at ?? now } : p)) }), () => api.markDone(token));
+                void change((d) => ({ ...d, people: d.people.map((p) => (p.id === viewer.id ? { ...p, responded_at: p.responded_at ?? now } : p)) }), () => api.markDone(viewerToken));
               }}
             >
               <Check size={16} /> Confirm my items, {usd(mineTotal)}

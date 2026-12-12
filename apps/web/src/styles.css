@@ -531,3 +531,10 @@ code.copy-block { display: block; word-break: break-all; font-family: ui-monospa
 .confirmations .row-actions { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
 .confirmed-line { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--green-ink); font-weight: 600; }
 .status.waiting { color: var(--muted); }
+.confirmations .list-row { flex-wrap: wrap; row-gap: 0.4rem; }
+.confirmations .row-title { white-space: normal; overflow: visible; }
+.confirmations .row-main { min-width: 0; flex: 1 1 12rem; }
+@media (max-width: 520px) {
+  .confirmations .row-actions { width: 100%; padding-left: 3rem; justify-content: flex-start; }
+}
+.tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }

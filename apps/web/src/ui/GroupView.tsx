@@ -113,7 +113,7 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
 
       {(group.sheets ?? []).filter((sh) => !sh.expenseId).map((sh) => (
         <a key={sh.id} className="due game-link" href={`#/g/${group.id}/sheet/${sh.id}`}>
-          <ListChecks size={18} /> {sh.title}: waiting on people to pick their items. Tap to see who's in.
+          <ListChecks size={18} /> {sh.title}: open, waiting for people to confirm. Tap to see who has.
         </a>
       ))}
 
@@ -124,6 +124,11 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
         <button className="pill" onClick={() => setStartingGame(true)}>
           <Spade size={16} /> Game night
         </button>
+        {(group.sheets ?? []).length > 0 && (
+          <a className="pill" href={`#/g/${group.id}/bills`}>
+            <ListChecks size={16} /> Bills
+          </a>
+        )}
         <a className="pill" href={`#/g/${group.id}/people`}>
           <Users size={16} /> People & settings
         </a>

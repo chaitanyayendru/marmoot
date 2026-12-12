@@ -7,6 +7,7 @@ import { GameView } from './ui/GameView.tsx';
 import { GroupView } from './ui/GroupView.tsx';
 import { GuestSheet } from './ui/GuestSheet.tsx';
 import { JoinPage } from './ui/JoinPage.tsx';
+import { BillsView } from './ui/BillsView.tsx';
 import { NewSheet } from './ui/NewSheet.tsx';
 import { SheetView } from './ui/SheetView.tsx';
 import { Home } from './ui/Home.tsx';
@@ -78,7 +79,7 @@ function Screens({ state, dispatch, saved, hash, joinToken }: { state: State; di
 
   const common = { dispatch, saved };
   if (hash === '#/new') return <NewGroup {...common} />;
-  const m = /^#\/g\/([^/]+)(?:\/(settle|people|game|sheet)(?:\/([^/]+))?)?$/.exec(hash);
+  const m = /^#\/g\/([^/]+)(?:\/(settle|people|game|sheet|bills)(?:\/([^/]+))?)?$/.exec(hash);
   const group = m ? state.groups.find((g) => g.id === m[1]) : undefined;
   if (m && group) {
     if (m[2] === 'sheet' && m[3] === 'new') return <NewSheet group={group} dispatch={dispatch} geminiKey={state.geminiKey} />;
@@ -87,6 +88,7 @@ function Screens({ state, dispatch, saved, hash, joinToken }: { state: State; di
       if (ref && api) return <SheetView api={api} group={group} sheetRef={ref} dispatch={dispatch} />;
     }
     if (m[2] === 'settle') return <SettleView group={group} {...common} />;
+    if (m[2] === 'bills' && api) return <BillsView api={api} group={group} />;
     if (m[2] === 'people') return <PeopleView group={group} {...common} />;
     if (m[2] === 'game' && m[3]) {
       const game = group.items.find((i) => i.kind === 'game' && i.id === m[3]);
