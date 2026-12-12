@@ -538,3 +538,4 @@ code.copy-block { display: block; word-break: break-all; font-family: ui-monospa
   .confirmations .row-actions { width: 100%; padding-left: 3rem; justify-content: flex-start; }
 }
 .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+.who-owes { list-style: none; margin: 0.4rem 0 0.2rem; padding: 0; display: grid; gap: 0.2rem; } .who-owes .up { color: var(--green-ink); font-weight: 600; } .who-owes .down { color: var(--red-ink); font-weight: 600; }

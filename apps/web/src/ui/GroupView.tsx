@@ -4,6 +4,7 @@ import { go } from '../App.tsx';
 import { parseDollars, usd } from '../money.ts';
 import {
   balanceHistory,
+  settlePlan,
   byDate,
   categoryLabel,
   groupNets,
@@ -40,6 +41,9 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
   const nets = useMemo(() => groupNets(group), [group]);
   const mine = nets.get(group.me) ?? 0;
   const history = useMemo(() => balanceHistory(group), [group]);
+  // Who you'd pay, or who'd pay you, to settle: the same plan as Settle up.
+  const myTransfers = useMemo(() => settlePlan(group).transfers.filter((t) => t.from === group.me || t.to === group.me), [group]);
+  const openSheets = (group.sheets ?? []).filter((sh) => !sh.expenseId);
   const name = (id: string) => (id === group.me ? 'You' : group.members.find((m) => m.id === id)?.name ?? 'Someone');
 
   const months = useMemo(() => {
@@ -79,6 +83,22 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
         <p className={`hero-sub ${mine > 0 ? 'up' : mine < 0 ? 'down' : 'flat'}`}>
           {mine > 0 ? 'You’re owed' : mine < 0 ? 'You owe' : group.items.length ? 'You’re settled up' : 'No expenses yet'}
         </p>
+        {myTransfers.length > 0 && (
+          <ul className="who-owes">
+            {myTransfers.map((t) => (
+              <li key={`${t.from}-${t.to}`}>
+                {t.to === group.me ? (
+                  <><b>{name(t.from)}</b> owes you <span className="num up">{usd(t.amount)}</span></>
+                ) : (
+                  <>You owe <b>{name(t.to)}</b> <span className="num down">{usd(t.amount)}</span></>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {openSheets.length > 0 && (
+          <p className="fine">Not counting {openSheets.length} open split-by-item {openSheets.length === 1 ? 'bill' : 'bills'}: they count once closed.</p>
+        )}
         <BalanceChart points={history} label={`Your balance in ${group.name}`} />
       </section>
 
@@ -111,11 +131,16 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
         </a>
       ))}
 
-      {(group.sheets ?? []).filter((sh) => !sh.expenseId).map((sh) => (
-        <a key={sh.id} className="due game-link" href={`#/g/${group.id}/sheet/${sh.id}`}>
-          <ListChecks size={18} /> {sh.title}: open, waiting for people to confirm. Tap to see who has.
+      {openSheets.length === 1 && (
+        <a className="due game-link" href={`#/g/${group.id}/sheet/${openSheets[0]!.id}`}>
+          <ListChecks size={18} /> {openSheets[0]!.title}: open, waiting for people to confirm. Tap to see who has.
         </a>
-      ))}
+      )}
+      {openSheets.length > 1 && (
+        <a className="due game-link" href={`#/g/${group.id}/bills`}>
+          <ListChecks size={18} /> {openSheets.length} bills open, waiting for people to confirm. Tap to see them.
+        </a>
+      )}
 
       <div className="quick">
         <a className="pill" href={`#/g/${group.id}/sheet/new`}>
