@@ -29,7 +29,7 @@ export function SettleView({ group, dispatch, saved }: { group: Group; dispatch:
   const missingPhones = plan.transfers.filter((t) => t.from !== group.me && !waNumber(member(t.from)?.phone ?? '')).map((t) => name(t.from));
 
   return (
-    <main className="page">
+    <main className="page mid-page">
       <header className="topbar">
         <a className="back" href={`#/g/${group.id}`}><ChevronLeft size={22} /> {group.name}</a>
       </header>

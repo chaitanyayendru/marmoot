@@ -539,3 +539,16 @@ code.copy-block { display: block; word-break: break-all; font-family: ui-monospa
 }
 .tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
 .who-owes { list-style: none; margin: 0.4rem 0 0.2rem; padding: 0; display: grid; gap: 0.2rem; } .who-owes .up { color: var(--green-ink); font-weight: 600; } .who-owes .down { color: var(--red-ink); font-weight: 600; }
+
+/* ---------------------------------------------------------------- wider screens */
+.columns, .columns > .col, .columns > .side, .columns > .feed { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+@media (min-width: 900px) {
+  .page.home-page { max-width: 64rem; }
+  .home-page .columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2.5rem; }
+  .page.group-page { max-width: 68rem; }
+  .group-page .columns { grid-template-columns: 22rem minmax(0, 1fr); column-gap: 2.5rem; }
+  .group-page .side { position: sticky; top: 1rem; }
+  .group-page .bar { justify-self: end; width: min(100%, 30rem); }
+  .page.mid-page { max-width: 42rem; }
+  .page.wide-page { max-width: 62rem; }
+}

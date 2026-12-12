@@ -62,7 +62,7 @@ export function PeopleView({ group, dispatch, saved }: { group: Group; dispatch:
   }
 
   return (
-    <main className="page">
+    <main className="page mid-page">
       <header className="topbar">
         <a className="back" href={`#/g/${group.id}`}><ChevronLeft size={22} /> {group.name}</a>
       </header>

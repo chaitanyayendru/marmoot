@@ -61,7 +61,7 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
   const openGames = group.items.filter((i) => i.kind === 'game' && !i.closed);
 
   return (
-    <main className="page with-bar">
+    <main className="page with-bar group-page">
       <header className="topbar">
         <a className="back" href="#/"><ChevronLeft size={22} /> Groups</a>
         <span className="topbar-actions">
@@ -77,6 +77,8 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
         <p className="notice warn">You’re in this group, but not linked to anyone in its list yet. Ask someone in it to add you.</p>
       )}
 
+      <div className="columns">
+      <div className="side">
       <section className="hero" aria-label={`Your balance in ${group.name}`}>
         <h1 className="hero-title">{group.name}</h1>
         <p className="hero-amount num">{usd(Math.abs(mine))}</p>
@@ -153,6 +155,8 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
           <Users size={16} /> People & settings
         </a>
       </div>
+      </div>
+      <div className="feed">
 
       {months.length === 0 ? (
         <p className="muted">Add the first expense: a grocery run, the electricity bill, this month's rent.</p>
@@ -236,6 +240,8 @@ export function GroupView({ group, dispatch, saved }: { group: Group; dispatch: 
           </ul>
         </section>
       )}
+      </div>
+      </div>
 
       {openItem && (
         <ItemDetails

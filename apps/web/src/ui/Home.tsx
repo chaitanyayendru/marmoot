@@ -37,7 +37,7 @@ export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispa
   }
 
   return (
-    <main className="page">
+    <main className="page home-page">
       <header className="topbar">
         <span className="brand">Marmoot</span>
         <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Settings">
@@ -69,6 +69,8 @@ export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispa
         </section>
       )}
 
+      <div className="columns">
+      <div className="col">
       <section aria-label="Groups">
         <div className="section-head">
           <h2>Groups</h2>
@@ -105,6 +107,15 @@ export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispa
         )}
       </section>
 
+      {account.available && account.ready && !account.session && rows.some(({ g }) => !g.sample) && (
+        <section className="stack tight nudge" aria-label="Share with roommates">
+          <h2>Share with your roommates</h2>
+          <p className="fine">Sign in and your groups move to your account. Roommates join with a link and see the same balances on their phones.</p>
+          <SignInButton />
+        </section>
+      )}
+      </div>
+      <div className="col">
       {withBills.length > 0 && (
         <section aria-label="Bills">
           <div className="section-head">
@@ -121,13 +132,8 @@ export function Home({ state, dispatch, saved }: { state: State; dispatch: Dispa
         </section>
       )}
 
-      {account.available && account.ready && !account.session && rows.some(({ g }) => !g.sample) && (
-        <section className="stack tight nudge" aria-label="Share with roommates">
-          <h2>Share with your roommates</h2>
-          <p className="fine">Sign in and your groups move to your account. Roommates join with a link and see the same balances on their phones.</p>
-          <SignInButton />
-        </section>
-      )}
+      </div>
+      </div>
 
       {settings && (
         <Sheet title="Settings" onClose={() => setSettings(false)}>
